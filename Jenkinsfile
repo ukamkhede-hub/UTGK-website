@@ -14,21 +14,22 @@ pipeline {
                 checkout scm
             }
         }
+
         stage('AWS SSH Connection Test') {
-    steps {
-        withCredentials([
-            file(credentialsId: 'aws-ec2-key', variable: 'AWS_KEY')
-        ]) {
-            sh '''
-                chmod 600 "$AWS_KEY"
-                ssh -i "$AWS_KEY" \
-                -o StrictHostKeyChecking=no \
-                ubuntu@3.26.49.210 \
-                "echo AWS_SSH_CONNECTION_SUCCESS"
-            '''
+            steps {
+                withCredentials([
+                    file(credentialsId: 'aws-ec2-key', variable: 'AWS_KEY')
+                ]) {
+                    sh '''
+                        chmod 600 "$AWS_KEY"
+                        ssh -i "$AWS_KEY" \
+                        -o StrictHostKeyChecking=no \
+                        ubuntu@3.26.49.210 \
+                        "echo AWS_SSH_CONNECTION_SUCCESS"
+                    '''
+                }
+            }
         }
-    }
-}
 
         stage('Build Docker Image') {
             steps {
@@ -56,34 +57,62 @@ pipeline {
                 sh 'docker push $DOCKER_IMAGE:$IMAGE_TAG'
             }
         }
+
         stage('Deploy to AWS EC2') {
-    steps {
-        echo 'Deploying UTGK Website to AWS EC2...'
+            steps {
+                echo 'Deploying UTGK Website to AWS EC2...'
 
-        withCredentials([
-            file(credentialsId: 'aws-ec2-key', variable: 'AWS_KEY')
-        ]) {
-            sh '''
-                chmod 600 "$AWS_KEY"
+                withCredentials([
+                    file(credentialsId: 'aws-ec2-key', variable: 'AWS_KEY')
+                ]) {
+                    sh '''
+                        chmod 600 "$AWS_KEY"
 
-                ssh -i "$AWS_KEY" \
-                -o StrictHostKeyChecking=no \
-                ubuntu@3.26.49.210 \
-                'sudo docker pull kamkhede/utgk-website:v1 &&
-                 (sudo docker rm -f utgk-website || true) &&
-                 sudo docker run -d \
-                 --name utgk-website \
-                 -p 80:80 \
-                 --restart unless-stopped \
-                 kamkhede/utgk-website:v1'
-            '''
+                        ssh -i "$AWS_KEY" \
+                        -o StrictHostKeyChecking=no \
+                        ubuntu@3.26.49.210 \
+                        'sudo docker pull kamkhede/utgk-website:v1 &&
+                         (sudo docker rm -f utgk-website || true) &&
+                         sudo docker run -d \
+                         --name utgk-website \
+                         -p 80:80 \
+                         --restart unless-stopped \
+                         kamkhede/utgk-website:v1'
+                    '''
+                }
+            }
         }
-    }
-}
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                echo 'Deploying UTGK Website to Kubernetes...'
+
+                withCredentials([
+                    file(credentialsId: 'kubeconfig-file', variable: 'KUBECONFIG_FILE')
+                ]) {
+                    sh '''
+                        chmod 600 "$KUBECONFIG_FILE"
+
+                        export KUBECONFIG="$KUBECONFIG_FILE"
+
+                        echo "Checking Kubernetes Cluster..."
+                        kubectl get nodes
+
+                        echo "Restarting UTGK Website Deployment..."
+                        kubectl rollout restart deployment/utgk-website -n utgk
+
+                        echo "Waiting for Kubernetes Rollout..."
+                        kubectl rollout status deployment/utgk-website -n utgk --timeout=180s
+
+                        echo "KUBERNETES_DEPLOYMENT_SUCCESS"
+                    '''
+                }
+            }
+        }
 
         stage('Deployment Status') {
             steps {
-                echo 'UTGK Docker Image pushed successfully!'
+                echo 'UTGK Website deployed successfully to AWS EC2 and Kubernetes!'
             }
         }
     }
