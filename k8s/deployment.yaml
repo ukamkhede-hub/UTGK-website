@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: utgk-website
+  namespace: utgk
+
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: utgk-website
+
+  template:
+    metadata:
+      labels:
+        app: utgk-website
+
+    spec:
+      containers:
+        - name: utgk-website
+          image: kamkhede/utgk-website:v1
+          imagePullPolicy: Always
+
+          ports:
+            - containerPort: 80
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

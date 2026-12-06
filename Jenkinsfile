@@ -56,6 +56,30 @@ pipeline {
                 sh 'docker push $DOCKER_IMAGE:$IMAGE_TAG'
             }
         }
+        stage('Deploy to AWS EC2') {
+    steps {
+        echo 'Deploying UTGK Website to AWS EC2...'
+
+        withCredentials([
+            file(credentialsId: 'aws-ec2-key', variable: 'AWS_KEY')
+        ]) {
+            sh '''
+                chmod 600 "$AWS_KEY"
+
+                ssh -i "$AWS_KEY" \
+                -o StrictHostKeyChecking=no \
+                ubuntu@3.26.49.210 \
+                'sudo docker pull kamkhede/utgk-website:v1 &&
+                 (sudo docker rm -f utgk-website || true) &&
+                 sudo docker run -d \
+                 --name utgk-website \
+                 -p 80:80 \
+                 --restart unless-stopped \
+                 kamkhede/utgk-website:v1'
+            '''
+        }
+    }
+}
 
         stage('Deployment Status') {
             steps {
