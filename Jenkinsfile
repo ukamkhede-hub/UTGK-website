@@ -14,6 +14,21 @@ pipeline {
                 checkout scm
             }
         }
+        stage('AWS SSH Connection Test') {
+    steps {
+        withCredentials([
+            file(credentialsId: 'aws-ec2-key', variable: 'AWS_KEY')
+        ]) {
+            sh '''
+                chmod 600 "$AWS_KEY"
+                ssh -i "$AWS_KEY" \
+                -o StrictHostKeyChecking=no \
+                ubuntu@3.26.49.210 \
+                "echo AWS_SSH_CONNECTION_SUCCESS"
+            '''
+        }
+    }
+}
 
         stage('Build Docker Image') {
             steps {
