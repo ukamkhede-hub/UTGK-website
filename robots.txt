@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: http://3.26.49.210/sitemap.xml
