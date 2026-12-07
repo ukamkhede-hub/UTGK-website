@@ -7,6 +7,7 @@ COPY style.css .
 COPY script.js .
 COPY script.html .
 COPY images ./images
+COPY sitemap.xml robots.txt /usr/share/nginx/html/
 
 EXPOSE 80
 
